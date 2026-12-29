@@ -1,6 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { aiClient, GEMINI_MODEL } from "@/config/ai";
 
 export interface NormalizationResult {
   normalized: string;
@@ -38,8 +36,8 @@ export async function normalizeJapanese(text: string): Promise<NormalizationResu
   `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+    const response = await aiClient.models.generateContent({
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",

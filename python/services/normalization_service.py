@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure Gemini
-genai.configure(apiKey=os.getenv("GEMINI_API_KEY"))
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 model = genai.GenerativeModel('gemini-3-flash-preview')
 
 async def normalize_text(text: str):
@@ -39,11 +39,11 @@ async def normalize_text(text: str):
         return json.loads(response.text)
     except Exception as e:
         print(f"Normalization Error: {e}")
-        return {{
+        return {
             "original_text": text,
             "normalized_text": "Error during normalization",
             "translation_input_en": "Error",
             "translation_output_en": "Error",
             "explanation": str(e),
             "confidence_score": 0
-        }}
+        }

@@ -1,7 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
-import { getMetrics, NLPMetrics } from "../lib/metrics";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { aiClient, GEMINI_MODEL } from "@/config/ai";
+import { getMetrics, type NLPMetrics } from "@/lib/metrics";
 
 export interface NLPResponse {
   normalized: string;
@@ -56,8 +54,8 @@ export async function processNLP(text: string): Promise<NLPResponse> {
   `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
+    const response = await aiClient.models.generateContent({
+      model: GEMINI_MODEL,
       contents: prompt,
       config: {
         responseMimeType: "application/json",

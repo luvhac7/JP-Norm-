@@ -31,7 +31,7 @@ class AdvancedJapaneseNoiseGenerator:
         self.particles = ["は", "が", "を", "に", "へ", "と"]
         self.elongation_marks = ["ー", "〜", "っ", "！", "？"]
 
-    def particle_dropping(self, text: string) -> str:
+    def particle_dropping(self, text: str) -> str:
         """Simulates the dropping of particles in casual Japanese."""
         result = text
         for p in self.particles:

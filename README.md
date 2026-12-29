@@ -46,14 +46,40 @@ The system provides professional-grade evaluation tools:
 
 ## 📂 Project Structure
 
-- `src/App.tsx`: Main application logic and UI components.
-- `src/lib/firebase.ts`: Firebase configuration and data models.
-- `src/services/nlpService.ts`: The core NLP pipeline logic and Gemini integration.
-- `src/lib/advancedNoiseGenerator.ts`: Rule-based noise injection engine.
-- `src/lib/metrics.ts`: Implementation of NLP evaluation metrics (BLEU, ROUGE).
-- `server.ts`: Express backend serving the API and SPA.
-- `firebase-blueprint.json`: Data structure definition for Firestore.
-- `firestore.rules`: Security rules for the Personal Library.
+```text
+JP-Norm-/
+├── api/
+│   └── index.ts                     # Vercel serverless entry point for /api/*
+├── python/
+│   ├── api/main.py                  # FastAPI server
+│   ├── services/
+│   │   ├── normalization_service.py # Gemini normalization helper
+│   │   └── url_extractor.py         # Python URL scraper
+│   ├── nlp/noise_gen.py             # Japanese noise generator
+│   └── training/train.py            # mT5 / BERT training pipeline
+├── server/
+│   ├── config/env.ts                # Port & environment config
+│   ├── routes/                      # Express API routes (/api/health, /api/extract)
+│   ├── services/
+│   │   └── urlExtractor.service.ts  # Node URL scraper (axios + cheerio)
+│   ├── app.ts                       # Shared Express app (local + Vercel)
+│   └── index.ts                     # Local server entry point
+├── src/
+│   ├── app/App.tsx                  # Root app shell & tab navigation
+│   ├── components/common/           # Shared UI components (MetricCard, PipelineStep)
+│   ├── config/                      # Firebase & Gemini client config
+│   ├── constants/examples.ts        # Sample Japanese inputs
+│   ├── features/                    # Modular feature views (about, normalize, batch, url-extractor, history, library)
+│   ├── lib/                         # Metrics, noise generators, utils
+│   ├── services/                    # nlpService & geminiService
+│   ├── styles/index.css             # Tailwind CSS v4 styles
+│   ├── types/index.ts               # Shared TypeScript interfaces
+│   └── main.tsx
+├── vercel.json                      # Vercel Vite build + /api & SPA rewrites
+├── firebase-applet-config.json
+├── firebase-blueprint.json
+└── firestore.rules
+```
 
 ## 🚦 Getting Started
 
@@ -82,8 +108,5 @@ The system provides professional-grade evaluation tools:
 
 
 *Developed as an advanced NLP research project demonstration.*
-=======
-# JP-Norm-
-JP-Norm++ is a production-grade, hybrid NLP pipeline designed for high-accuracy Japanese text normalization. It bridges the gap between casual, noisy social media text and formal, grammatically correct Japanese (Desu/Masu style). The system combines rule-based heuristics with Transformer model to provide explainable, metric-backed results.
 
 
