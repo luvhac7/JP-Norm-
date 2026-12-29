@@ -1,112 +1,169 @@
+# JP-Norm++: Advanced Japanese NLP Normalization System
 
-# JP-Norm++: Advanced NLP Normalization System 🇯🇵
+JP-Norm++ is a hybrid Japanese text normalization platform that transforms casual, noisy social media text into standard formal Japanese (*Desu/Masu* style) with explainable POS-based reasoning, dual English translations, style transfer, batch normalization, URL extraction, and real-time NLP evaluation metrics (`BLEU`, `ROUGE-L`, Levenshtein edit distance).
 
-JP-Norm++ is a production-grade, hybrid NLP pipeline designed for high-accuracy Japanese text normalization. It bridges the gap between casual, noisy social media text and formal, grammatically correct Japanese (Desu/Masu style). The system combines rule-based heuristics with state-of-the-art Transformer models (powered by Gemini 3 Flash) to provide explainable, metric-backed results.
+## AWS Architecture
 
-## 🧠 Architecture: The Hybrid Pipeline
+![JP-Norm++ AWS Architecture](docs/images/aws-architecture.svg)
 
-The system follows a modular, multi-stage NLP architecture:
-1.  **Noise Detection**: A pre-filter that identifies if a sentence is "noisy" (casual/slang) or "clean" (formal).
-2.  **Input Preprocessing**: Sanitization and normalization of character encodings (full-width to half-width, etc.).
-3.  **Morphological Analysis**: Tokenization and Part-of-Speech (POS) tagging to understand the linguistic structure.
-4.  **Transformer Normalization (mT5-inspired)**: Seq2Seq conversion to standard formal Japanese for sentences flagged as noisy.
-5.  **Explainable AI (XAI)**: Generation of POS-based reasoning for every modification, explaining *why* a token was kept, changed, or removed.
-6.  **Multi-Metric Evaluation**: Real-time calculation of professional NLP metrics (BLEU, ROUGE-L, Edit Distance).
+See [docs/aws-architecture.md](docs/aws-architecture.md) for the complete component reference, data flow, Firestore schema, and Python training architecture.
 
-## 🚀 Key Features
+### Architecture Flow
 
-- **Advanced Noise Generator**: Linguistically realistic simulation of casual Japanese speech patterns for testing and training.
-- **Explainable AI (XAI)**: Detailed breakdown of linguistic transformations, providing transparency into the model's decision-making.
-- **Performance vs. Complexity Matrix**: A scientific visualization (BLEU/ROUGE vs. Sentence Length) that tracks model accuracy as input complexity increases.
-- **Linguistic Action Matrix**: A stacked bar chart correlating POS tags with specific pipeline actions (Keep, Change, Remove).
-- **Style Transfer Matrix**: Instant generation of Casual, Polite, and Honorific variants for any input.
-- **Personal Library (Firebase)**: Persistent storage for saved results, allowing users to build a custom dataset of normalization examples.
-- **Dual Translation Layer**: English translations for both noisy input and normalized output to ensure semantic consistency.
-- **Batch Processing**: Support for normalizing multiple sentences simultaneously.
-- **URL Extraction**: Ability to pull text directly from social media URLs (simulated) for real-world testing.
+| Step | Flow | Description |
+| --- | --- | --- |
+| **1** | JP-Norm++ Web UI → Amazon CloudFront | Delivers the React 19 / TypeScript SPA bundle globally via CDN (deployed with Vercel Vite rewrites in `vercel.json`). |
+| **2** | Amazon CloudFront → Amazon S3 | Serves built static frontend assets (`dist/`). |
+| **3** | JP-Norm++ Web UI → Authentication | Authenticates users with Amazon Cognito / Google OAuth federation. |
+| **4** | JP-Norm++ Web UI → Amazon API Gateway | Sends REST requests (`/api/extract`, `/api/health`) to the serverless API layer. |
+| **5** | Authentication → Amazon API Gateway | Validates user identity tokens for protected requests and user-scoped data. |
+| **6** | Amazon API Gateway → AWS Lambda | Runs the Express API (`server/app.ts`, `api/index.ts`) and URL extraction service (`axios` + `cheerio`). |
+| **7** | AWS Lambda → Amazon Bedrock | Executes the hybrid NLP normalization pipeline: noise detection, morphological analysis, formalization, XAI reasoning, and dual English translation. |
+| **8** | AWS Lambda → Amazon DynamoDB | Persists and queries user profiles and saved normalization items (`library`, `users`). |
+| **9** | Amazon SageMaker → Hybrid NLP Pipeline | Fine-tunes and feeds the Japanese noise classifier (`cl-tohoku/bert-base-japanese-v3`) and Seq2Seq normalizer (`google/mt5-small`) from `python/training/train.py`. |
+| **10** | Hybrid NLP Pipeline → Amazon CloudWatch | Tracks evaluation metrics (`BLEU`, `ROUGE-L`, edit distance) and operational logs. |
 
-## 📊 Advanced Analytics & Metrics
+### AWS Reference to Runtime Mapping
 
-The system provides professional-grade evaluation tools:
-- **BLEU Score**: Measures n-gram precision against the reference normalization.
-- **ROUGE-L**: Measures longest common subsequence recall, focusing on fluency.
-- **Edit Distance**: Standard Levenshtein distance representing the number of character-level changes.
-- **Quality Radar**: A multi-dimensional view of pipeline performance across different metrics.
-- **POS Distribution**: Advanced analysis of linguistic composition and transformation patterns.
+| AWS Reference Service | Repository Implementation |
+| --- | --- |
+| Amazon CloudFront + Amazon S3 | Vite 6 `dist/` bundle served via `vercel.json` |
+| Amazon Cognito + Google OAuth | Firebase Authentication (`src/config/firebase.ts`) |
+| Amazon API Gateway + AWS Lambda | Express 4 app (`server/app.ts`) & Vercel serverless handler (`api/index.ts`) |
+| Amazon Bedrock | Google Gemini 3 Flash (`src/services/geminiService.ts`, `python/services/normalization_service.py`) |
+| Amazon SageMaker | PyTorch / Hugging Face pipeline (`python/training/train.py`: `mt5-small`, `bert-base-japanese-v3`) |
+| Amazon DynamoDB | Cloud Firestore (`library`, `users` collections via `firebase-blueprint.json`) |
+| AWS IAM & Data Rules | `firestore.rules` (owner-scoped reads/writes & field validators) |
+| Amazon CloudWatch | `src/lib/metrics.ts` (`BLEU`, `ROUGE-L`, Levenshtein) & runtime logs |
 
-## 🛠️ Technical Stack
+## Hybrid Normalization Pipeline
 
-- **Frontend**: React 19, TypeScript, Tailwind CSS 4.
-- **Animations**: Motion (formerly Framer Motion).
-- **Data Visualization**: Recharts (Line, Bar, Radar, and Stacked charts).
-- **Backend**: Node.js with Express v4.
-- **AI Engine**: Google Gemini 3 Flash (Hybrid Pipeline).
-- **Database & Auth**: Firebase (Firestore & Google Authentication).
-- **Build Tool**: Vite 6.
+1. **Noise Detection** — Pre-filters casual/noisy Japanese vs. clean formal text.
+2. **Input Preprocessing** — Sanitizes and normalizes character encodings.
+3. **Morphological Analysis** — Tokenization and Part-of-Speech (POS) tagging.
+4. **Transformer Normalization** — Seq2Seq conversion to standard *Desu/Masu* Japanese.
+5. **Explainable AI (XAI)** — POS-based token-level rationale for every modification (`Keep`, `Change`, `Remove`).
+6. **Multi-Metric Evaluation** — Real-time `BLEU`, `ROUGE-L`, and Levenshtein edit distance scoring.
 
-## 📂 Project Structure
+## Key Features
+
+- **Advanced Noise Generator** — Synthetic Japanese casual speech/slang noise (`src/lib/noiseGenerator.ts`, `src/lib/advancedNoiseGenerator.ts`, `python/nlp/noise_gen.py`).
+- **Explainable AI (XAI)** — Token-level reasoning explaining every linguistic transformation.
+- **Analytics & Metrics** — Performance vs. Complexity matrix, Linguistic Action matrix, Quality Radar, and POS distribution charts (Recharts).
+- **Style Transfer Matrix** — Casual, Polite, and Honorific variants for input sentences.
+- **Dual Translation Layer** — English translations for both original input and normalized output.
+- **Personal Library** — Authenticated persistence for saved normalization pairs (`library` collection).
+- **Batch Processing** — Simultaneous normalization of multiple sentences (`BatchView.tsx`).
+- **URL Text Extraction** — Extracts and cleans Japanese text from URLs via Node (`server/services/urlExtractor.service.ts`) or FastAPI (`python/api/main.py`).
+
+## API Endpoints
+
+### Express / Vercel Serverless (`server/routes/`, `api/index.ts`)
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Service health status |
+| `POST` | `/api/extract` | Extracts and cleans text from `{ url }` using `axios` + `cheerio` |
+
+### Python FastAPI (`python/api/main.py`, port `8000`)
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/extract` | Extracts and cleans text from `{ url }` |
+| `POST` | `/normalize-from-url` | Extracts text from `{ url }` and runs Gemini normalization |
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4, Motion, Recharts |
+| Node API | Node.js, Express 4, `axios`, `cheerio`, `tsx`, Vercel Serverless (`api/index.ts`) |
+| Python NLP & API | FastAPI, Uvicorn, `google-generativeai`, PyTorch, Hugging Face `transformers`, `datasets`, `evaluate` |
+| AI Models | Gemini 3 Flash, `google/mt5-small`, `cl-tohoku/bert-base-japanese-v3` |
+| Auth & Database | Firebase Auth (Google OAuth) & Cloud Firestore (`library`, `users`) |
+
+## Project Structure
 
 ```text
 JP-Norm-/
 ├── api/
-│   └── index.ts                     # Vercel serverless entry point for /api/*
+│   └── index.ts                       # Vercel serverless entry for /api/*
+├── docs/
+│   ├── aws-architecture.md            # AWS reference architecture documentation
+│   └── images/
+│       ├── aws-architecture.svg       # Vector AWS architecture diagram
+│       └── aws-architecture.png       # High-resolution 2× PNG diagram
 ├── python/
-│   ├── api/main.py                  # FastAPI server
+│   ├── api/main.py                    # FastAPI server (/extract, /normalize-from-url)
+│   ├── nlp/noise_gen.py               # Japanese synthetic noise generator
 │   ├── services/
-│   │   ├── normalization_service.py # Gemini normalization helper
-│   │   └── url_extractor.py         # Python URL scraper
-│   ├── nlp/noise_gen.py             # Japanese noise generator
-│   └── training/train.py            # mT5 / BERT training pipeline
+│   │   ├── normalization_service.py   # Gemini normalization helper
+│   │   └── url_extractor.py           # Python URL scraper
+│   └── training/train.py              # BERT noise classifier & mT5 normalizer training
 ├── server/
-│   ├── config/env.ts                # Port & environment config
-│   ├── routes/                      # Express API routes (/api/health, /api/extract)
-│   ├── services/
-│   │   └── urlExtractor.service.ts  # Node URL scraper (axios + cheerio)
-│   ├── app.ts                       # Shared Express app (local + Vercel)
-│   └── index.ts                     # Local server entry point
+│   ├── config/env.ts                  # Port & environment config
+│   ├── routes/                        # /api/health, /api/extract
+│   ├── services/urlExtractor.service.ts
+│   ├── app.ts                         # Shared Express app (local + Vercel)
+│   └── index.ts                       # Local server entry point
 ├── src/
-│   ├── app/App.tsx                  # Root app shell & tab navigation
-│   ├── components/common/           # Shared UI components (MetricCard, PipelineStep)
-│   ├── config/                      # Firebase & Gemini client config
-│   ├── constants/examples.ts        # Sample Japanese inputs
-│   ├── features/                    # Modular feature views (about, normalize, batch, url-extractor, history, library)
-│   ├── lib/                         # Metrics, noise generators, utils
-│   ├── services/                    # nlpService & geminiService
-│   ├── styles/index.css             # Tailwind CSS v4 styles
-│   ├── types/index.ts               # Shared TypeScript interfaces
-│   └── main.tsx
-├── vercel.json                      # Vercel Vite build + /api & SPA rewrites
+│   ├── app/App.tsx                    # Root shell & navigation
+│   ├── components/common/             # MetricCard, PipelineStep
+│   ├── config/                        # Firebase & Gemini client config
+│   ├── constants/examples.ts          # Sample Japanese inputs
+│   ├── features/                      # about, batch, history, library, normalize, url-extractor
+│   ├── lib/                           # metrics, noise generators, utils
+│   ├── services/                      # geminiService, nlpService
+│   ├── styles/index.css
+│   └── types/index.ts
 ├── firebase-applet-config.json
 ├── firebase-blueprint.json
-└── firestore.rules
+├── firestore.rules
+├── package.json
+└── vercel.json
 ```
 
-## 🚦 Getting Started
+## Getting Started
 
-1.  **Environment Variables**: Ensure `GEMINI_API_KEY` is set in your environment.
-2.  **Installation**:
-    ```bash
-    npm install
-    ```
-3.  **Development**:
-    ```bash
-    npm run dev
-    ```
-    The system will start on `http://localhost:3000`.
+```bash
+git clone https://github.com/luvhac7/JP-Norm-.git
+cd JP-Norm-
+npm install
+cp .env.example .env
+```
 
-## 📝 Example Pipeline Execution
+Set `GEMINI_API_KEY` in `.env`, then start the dev server (`http://localhost:3000`):
 
-**Input**: `すっごーい！今日わマジ暑い〜`
-- **Normalized**: `すごいです。今日は本当に暑いです。`
-- **XAI Reasoning**: 
-    - `すっごーい` (Adjective) → `すごい` (Normalized intensifier)
-    - `わ` (Particle) → `は` (Corrected grammatical particle)
-    - `マジ` (Slang) → `本当に` (Formalized adverb)
-- **Style Transfer**:
-    - **Casual**: `すごーい！今日マジ暑いね。`
-    - **Honorific**: `大変素晴らしゅうございます。本日は誠に暑うございます。`
+```bash
+npm run dev
+```
 
+### Scripts
 
-*Developed as an advanced NLP research project demonstration.*
+```bash
+npm run dev       # Start local Express + Vite server (tsx server/index.ts)
+npm run build     # Build production SPA bundle into dist/
+npm run preview   # Preview built dist/ bundle
+npm run lint      # Type-check with tsc --noEmit
+npm run clean     # Remove dist/
+```
 
+### Python FastAPI & Training (Optional)
 
+```bash
+# Run FastAPI backend on port 8000
+python -m python.api.main
+
+# Run BERT noise classifier / mT5 training pipeline
+python python/training/train.py
+```
+
+## Example Pipeline Output
+
+- **Input:** `すっごーい！今日わマジ暑い〜`
+- **Normalized:** `すごいです。今日は本当に暑いです。`
+- **XAI Reasoning:**
+  - `すっごーい` (Adjective) → `すごい` (normalized intensifier)
+  - `わ` (Particle) → `は` (corrected grammatical particle)
+  - `マジ` (Slang) → `本当に` (formalized adverb)
+- **Style Transfer:**
+  - **Casual:** `すごーい！今日マジ暑いね。`
+  - **Honorific:** `大変素晴らしゅうございます。本日は誠に暑うございます。`
